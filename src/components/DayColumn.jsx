@@ -3,12 +3,15 @@ import { useTrip } from '../context/TripContext'
 import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
+import ActivityDetailModal from './ActivityDetailModal'
 
 export default function DayColumn({ day }) {
   const { dispatch } = useTrip()
 
   const [isEditing, setIsEditing] = useState(false)
   const [showArchiveDialog, setShowArchiveDialog] = useState(false)
+  const [activityModal, setActivityModal] = useState(null)
+  const [activityToDelete, setActivityToDelete] = useState(null)
 
   const isUnscheduled = day.id === 'day-0'
 
@@ -35,6 +38,50 @@ export default function DayColumn({ day }) {
     })
 
     setShowArchiveDialog(false)
+  }
+
+  function handleSaveActivity(values) {
+    const lastModifiedAt = new Date().toISOString()
+
+    if (activityModal.mode === 'add') {
+      dispatch({
+        type: 'ADD_ACTIVITY',
+        payload: {
+          dayId: day.id,
+          activity: {
+            ...values,
+            id: crypto.randomUUID(),
+            version: 1,
+            lastModifiedAt,
+          },
+        },
+      })
+    } else if (activityModal.mode === 'edit') {
+      dispatch({
+        type: 'UPDATE_ACTIVITY',
+        payload: {
+          dayId: day.id,
+          activityId: activityModal.activity.id,
+          updates: values,
+          lastModifiedAt,
+        },
+      })
+    }
+
+    setActivityModal(null)
+  }
+
+  function handleDeleteActivity() {
+    dispatch({
+      type: 'DELETE_ACTIVITY',
+      payload: {
+        dayId: day.id,
+        activityId: activityToDelete.id,
+        lastModifiedAt: new Date().toISOString(),
+      },
+    })
+
+    setActivityToDelete(null)
   }
 
   return (
@@ -80,7 +127,23 @@ export default function DayColumn({ day }) {
 
       <div className="space-y-3">
         {day.activities.map((activity) => (
-          <ActivityCard key={activity.id} activity={activity} />
+          <ActivityCard
+            key={activity.id}
+            activity={activity}
+            onView={() =>
+              setActivityModal({
+                mode: 'view',
+                activity,
+              })
+            }
+            onEdit={() =>
+              setActivityModal({
+                mode: 'edit',
+                activity,
+              })
+            }
+            onDelete={() => setActivityToDelete(activity)}
+          />
         ))}
 
         {day.activities.length === 0 && (
@@ -88,6 +151,15 @@ export default function DayColumn({ day }) {
             No activities yet.
           </p>
         )}
+
+        <button
+          type="button"
+          aria-label={`Add activity to ${day.title}`}
+          onClick={() => setActivityModal({ mode: 'add' })}
+          className="w-full rounded-xl border border-dashed border-teal-600 py-3 text-sm font-medium text-teal-700 hover:bg-teal-50"
+        >
+          + Add Activity
+        </button>
       </div>
 
       {showArchiveDialog && (
@@ -97,6 +169,25 @@ export default function DayColumn({ day }) {
           confirmLabel="Archive"
           onConfirm={handleArchive}
           onCancel={() => setShowArchiveDialog(false)}
+        />
+      )}
+
+      {activityModal && (
+        <ActivityDetailModal
+          mode={activityModal.mode}
+          activity={activityModal.activity}
+          onSave={handleSaveActivity}
+          onClose={() => setActivityModal(null)}
+        />
+      )}
+
+      {activityToDelete && (
+        <ConfirmDialog
+          title="Delete Activity"
+          message={`Are you sure you want to delete "${activityToDelete.title}"?`}
+          confirmLabel="Delete"
+          onConfirm={handleDeleteActivity}
+          onCancel={() => setActivityToDelete(null)}
         />
       )}
     </section>
