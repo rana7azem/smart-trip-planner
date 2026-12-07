@@ -1,6 +1,7 @@
 import Header from './components/Header'
 import Toolbar from './components/Toolbar'
 import ItineraryBoard from './components/ItineraryBoard'
+import BudgetSummary from './components/BudgetSummary'
 import { useTrip } from './context/TripContext'
 
 function App() {
@@ -20,13 +21,7 @@ function App() {
 
           <p className="text-slate-600">Organize your itinerary and make every moment count.</p>
 
-          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-sm text-slate-600">Total Trip Budget</p>
-
-            <p className="mt-2 text-3xl font-bold text-teal-700">
-              {state.trip.budget} {state.trip.currency}
-            </p>
-          </div>
+          <BudgetSummary />
         </section>
 
         <Toolbar />

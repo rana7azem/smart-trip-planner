@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTrip } from '../context/TripContext'
 import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
 import ActivityDetailModal from './ActivityDetailModal'
+import { calculateDayTotals, formatMoney, formatDuration } from '../utils/helpers'
 
 export default function DayColumn({ day }) {
   const { dispatch } = useTrip()
@@ -14,6 +15,12 @@ export default function DayColumn({ day }) {
   const [activityToDelete, setActivityToDelete] = useState(null)
 
   const isUnscheduled = day.id === 'day-0'
+
+  // Calculate day totals
+  const totals = useMemo(() => calculateDayTotals(day.activities), [day.activities])
+
+  // Check if the day exceeds 12 hours
+  const isOverpacked = !isUnscheduled && totals.duration > 720
 
   function handleRename(title) {
     dispatch({
@@ -87,6 +94,7 @@ export default function DayColumn({ day }) {
   return (
     <section className="w-80 shrink-0 rounded-2xl border border-slate-200 bg-slate-100 p-4">
       <div className="mb-4">
+        {/* Day title */}
         {isEditing ? (
           <InlineEditor
             value={day.title}
@@ -98,10 +106,37 @@ export default function DayColumn({ day }) {
           <h2 className="text-lg font-bold text-slate-900">{day.title}</h2>
         )}
 
+        {/* Number of activities */}
         <p className="mt-1 text-sm text-slate-600">
           {day.activities.length} {day.activities.length === 1 ? 'activity' : 'activities'}
         </p>
 
+        {/* Day totals */}
+        <div className="mt-3 space-y-2 rounded-lg bg-white p-3">
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-600">Total Duration</span>
+
+            <span className="font-medium text-slate-900">{formatDuration(totals.duration)}</span>
+          </div>
+
+          <div className="flex justify-between text-sm">
+            <span className="text-slate-600">Total Cost</span>
+
+            <span className="font-semibold text-teal-700">{formatMoney(totals.cost)}</span>
+          </div>
+        </div>
+
+        {/* Overpacked day warning */}
+        {isOverpacked && (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg bg-red-100 p-3 text-sm font-semibold text-red-800"
+          >
+            ⚠ Overpacked Day — More than 12 hours.
+          </p>
+        )}
+
+        {/* Day management buttons */}
         {!isUnscheduled && !isEditing && (
           <div className="mt-3 flex gap-2">
             <button
@@ -125,6 +160,7 @@ export default function DayColumn({ day }) {
         )}
       </div>
 
+      {/* Activity list */}
       <div className="space-y-3">
         {day.activities.map((activity) => (
           <ActivityCard
@@ -146,12 +182,14 @@ export default function DayColumn({ day }) {
           />
         ))}
 
+        {/* Empty state */}
         {day.activities.length === 0 && (
           <p className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600">
             No activities yet.
           </p>
         )}
 
+        {/* Add activity button */}
         <button
           type="button"
           aria-label={`Add activity to ${day.title}`}
@@ -162,6 +200,7 @@ export default function DayColumn({ day }) {
         </button>
       </div>
 
+      {/* Archive confirmation */}
       {showArchiveDialog && (
         <ConfirmDialog
           title="Archive Day"
@@ -172,6 +211,7 @@ export default function DayColumn({ day }) {
         />
       )}
 
+      {/* Activity add, view and edit modal */}
       {activityModal && (
         <ActivityDetailModal
           mode={activityModal.mode}
@@ -181,6 +221,7 @@ export default function DayColumn({ day }) {
         />
       )}
 
+      {/* Activity deletion confirmation */}
       {activityToDelete && (
         <ConfirmDialog
           title="Delete Activity"
