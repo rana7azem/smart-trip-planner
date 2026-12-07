@@ -4,10 +4,13 @@ import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
 import ActivityDetailModal from './ActivityDetailModal'
+
 import { calculateDayTotals, formatMoney, formatDuration } from '../utils/helpers'
 
+import { allowActivityDrop, getDraggedActivity, calculateDropIndex } from '../utils/dragAndDrop'
+
 export default function DayColumn({ day, visibleActivities = day.activities }) {
-  const { dispatch } = useTrip()
+  const { state, dispatch } = useTrip()
 
   const [isEditing, setIsEditing] = useState(false)
   const [showArchiveDialog, setShowArchiveDialog] = useState(false)
@@ -16,12 +19,17 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
 
   const isUnscheduled = day.id === 'day-0'
 
-  // Calculate totals using all original activities
   const totals = useMemo(() => calculateDayTotals(day.activities), [day.activities])
 
   const isOverpacked = !isUnscheduled && totals.duration > 720
 
-  // Rename a day
+  const activeDays = state.trip.days.filter((item) => !item.archived)
+
+  const dayIndex = activeDays.findIndex((item) => item.id === day.id)
+
+  const previousDay = activeDays[dayIndex - 1]
+  const nextDay = activeDays[dayIndex + 1]
+
   function handleRename(title) {
     dispatch({
       type: 'RENAME_DAY',
@@ -35,7 +43,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     setIsEditing(false)
   }
 
-  // Archive a day
   function handleArchive() {
     dispatch({
       type: 'ARCHIVE_DAY',
@@ -48,7 +55,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     setShowArchiveDialog(false)
   }
 
-  // Add or update an activity
   function handleSaveActivity(values) {
     const lastModifiedAt = new Date().toISOString()
 
@@ -80,7 +86,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     setActivityModal(null)
   }
 
-  // Delete an activity
   function handleDeleteActivity() {
     dispatch({
       type: 'DELETE_ACTIVITY',
@@ -94,10 +99,62 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     setActivityToDelete(null)
   }
 
+  function moveActivity(activityId, sourceDayId, targetDayId, targetIndex) {
+    dispatch({
+      type: 'MOVE_ACTIVITY',
+      payload: {
+        activityId,
+        sourceDayId,
+        targetDayId,
+        targetIndex,
+        lastModifiedAt: new Date().toISOString(),
+      },
+    })
+  }
+
+  function handleColumnDrop(event) {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const dragged = getDraggedActivity(event)
+
+    if (!dragged) return
+
+    moveActivity(dragged.activityId, dragged.sourceDayId, day.id)
+  }
+
+  function handleActivityDrop(event, targetActivityId) {
+    event.preventDefault()
+    event.stopPropagation()
+
+    const dragged = getDraggedActivity(event)
+
+    if (!dragged) return
+
+    if (dragged.activityId === targetActivityId) return
+
+    const rect = event.currentTarget.getBoundingClientRect()
+
+    const insertAfter = event.clientY > rect.top + rect.height / 2
+
+    const targetIndex = calculateDropIndex(
+      day.activities,
+      dragged.activityId,
+      targetActivityId,
+      insertAfter
+    )
+
+    moveActivity(dragged.activityId, dragged.sourceDayId, day.id, targetIndex)
+  }
+
   return (
-    <section className="w-80 shrink-0 rounded-2xl border border-slate-200 bg-slate-100 p-4">
+    <section
+      className="day-column w-80 shrink-0 rounded-2xl border border-slate-200 bg-slate-100 p-4"
+      onDragOver={allowActivityDrop}
+      onDrop={handleColumnDrop}
+      aria-label={day.title}
+    >
       <div className="mb-4">
-        {/* Day title */}
         {isEditing ? (
           <InlineEditor
             value={day.title}
@@ -109,14 +166,12 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           <h2 className="text-lg font-bold text-slate-900">{day.title}</h2>
         )}
 
-        {/* Total and matching activity counts */}
         <p className="mt-1 text-sm text-slate-600">
           {day.activities.length} {day.activities.length === 1 ? 'activity' : 'activities'}
           {visibleActivities.length !== day.activities.length &&
             ` · ${visibleActivities.length} matching`}
         </p>
 
-        {/* Day totals */}
         <div className="mt-3 space-y-2 rounded-lg bg-white p-3">
           <div className="flex justify-between text-sm">
             <span className="text-slate-600">Total Duration</span>
@@ -131,7 +186,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           </div>
         </div>
 
-        {/* Overpacked day warning */}
         {isOverpacked && (
           <p
             role="alert"
@@ -141,7 +195,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           </p>
         )}
 
-        {/* Day management buttons */}
         {!isUnscheduled && !isEditing && (
           <div className="mt-3 flex gap-2">
             <button
@@ -165,33 +218,62 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
         )}
       </div>
 
-      {/* Display matching activities only */}
       <div className="space-y-3">
-        {visibleActivities.map((activity) => (
-          <ActivityCard
-            key={activity.id}
-            activity={activity}
-            onView={() =>
-              setActivityModal({
-                mode: 'view',
-                activity,
-              })
-            }
-            onEdit={() =>
-              setActivityModal({
-                mode: 'edit',
-                activity,
-              })
-            }
-            onDelete={() => setActivityToDelete(activity)}
-          />
-        ))}
+        {visibleActivities.map((activity) => {
+          const activityIndex = day.activities.findIndex((item) => item.id === activity.id)
 
-        {/* Empty and no-results states */}
+          return (
+            <div
+              key={activity.id}
+              className="activity-drop-target"
+              onDragOver={allowActivityDrop}
+              onDrop={(event) => handleActivityDrop(event, activity.id)}
+            >
+              <ActivityCard
+                activity={activity}
+                dayId={day.id}
+                onView={() =>
+                  setActivityModal({
+                    mode: 'view',
+                    activity,
+                  })
+                }
+                onEdit={() =>
+                  setActivityModal({
+                    mode: 'edit',
+                    activity,
+                  })
+                }
+                onDelete={() => setActivityToDelete(activity)}
+                canMoveUp={activityIndex > 0}
+                canMoveDown={activityIndex < day.activities.length - 1}
+                canMoveLeft={Boolean(previousDay)}
+                canMoveRight={Boolean(nextDay)}
+                onMoveUp={() => moveActivity(activity.id, day.id, day.id, activityIndex - 1)}
+                onMoveDown={() => moveActivity(activity.id, day.id, day.id, activityIndex + 1)}
+                onMoveLeft={() => {
+                  if (!previousDay) return
+
+                  moveActivity(activity.id, day.id, previousDay.id)
+                }}
+                onMoveRight={() => {
+                  if (!nextDay) return
+
+                  moveActivity(activity.id, day.id, nextDay.id)
+                }}
+              />
+            </div>
+          )
+        })}
+
         {visibleActivities.length === 0 && (
           <div className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600">
             {day.activities.length === 0 ? (
-              <p>No activities yet.</p>
+              <>
+                <p>No activities yet.</p>
+
+                <p className="mt-1 text-xs">Drop an activity here.</p>
+              </>
             ) : (
               <>
                 <p className="font-medium">No matching activities.</p>
@@ -202,7 +284,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           </div>
         )}
 
-        {/* Add activity button */}
         <button
           type="button"
           aria-label={`Add activity to ${day.title}`}
@@ -213,7 +294,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
         </button>
       </div>
 
-      {/* Archive confirmation */}
       {showArchiveDialog && (
         <ConfirmDialog
           title="Archive Day"
@@ -224,7 +304,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
         />
       )}
 
-      {/* Activity details modal */}
       {activityModal && (
         <ActivityDetailModal
           mode={activityModal.mode}
@@ -234,7 +313,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
         />
       )}
 
-      {/* Delete activity confirmation */}
       {activityToDelete && (
         <ConfirmDialog
           title="Delete Activity"
