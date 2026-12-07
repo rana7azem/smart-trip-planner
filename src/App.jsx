@@ -1,4 +1,3 @@
-
 function App() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-6">
@@ -7,13 +6,10 @@ function App() {
           Smart Trip Planner
         </p>
 
-        <h1 className="mb-4 text-4xl font-bold text-slate-900">
-          Tripwise
-        </h1>
+        <h1 className="mb-4 text-4xl font-bold text-slate-900">Tripwise</h1>
 
         <p className="mb-6 text-slate-500">
-          Plan your journey, organize activities,
-          and manage your travel budget.
+          Plan your journey, organize activities, and manage your travel budget.
         </p>
 
         <button
