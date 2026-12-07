@@ -3,9 +3,12 @@ import Toolbar from './components/Toolbar'
 import ItineraryBoard from './components/ItineraryBoard'
 import BudgetSummary from './components/BudgetSummary'
 import { useTrip } from './context/TripContext'
+import useUrlFilters from './hooks/useUrlFilters'
 
 function App() {
   const { state } = useTrip()
+
+  const { query, tags, setQuery, toggleTag, clearTags, clearFilters } = useUrlFilters()
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -24,9 +27,16 @@ function App() {
           <BudgetSummary />
         </section>
 
-        <Toolbar />
+        <Toolbar
+          query={query}
+          tags={tags}
+          onSearchChange={setQuery}
+          onToggleTag={toggleTag}
+          onClearTags={clearTags}
+          onClearFilters={clearFilters}
+        />
 
-        <ItineraryBoard />
+        <ItineraryBoard query={query} tags={tags} />
       </main>
     </div>
   )

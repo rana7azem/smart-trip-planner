@@ -1,16 +1,47 @@
+import { useMemo } from 'react'
 import { useTrip } from '../context/TripContext'
+import { filterActivities } from '../utils/filterActivities'
 import DayColumn from './DayColumn'
 
-export default function ItineraryBoard() {
+export default function ItineraryBoard({ query = '', tags = [] }) {
   const { state } = useTrip()
 
-  const activeDays = state.trip.days.filter((day) => !day.archived)
+  // Get all non-archived days
+  const activeDays = useMemo(
+    () => state.trip.days.filter((day) => !day.archived),
+    [state.trip.days]
+  )
+
+  // Apply search and category filters
+  const filteredDays = useMemo(
+    () =>
+      activeDays.map((day) => ({
+        day,
+        visibleActivities: filterActivities(day.activities, query, tags),
+      })),
+    [activeDays, query, tags]
+  )
+
+  // Count all activities
+  const totalActivities = activeDays.reduce((total, day) => total + day.activities.length, 0)
+
+  // Count matching activities
+  const visibleCount = filteredDays.reduce(
+    (total, item) => total + item.visibleActivities.length,
+    0
+  )
 
   return (
-    <section aria-label="Trip itinerary" className="flex items-start gap-5 overflow-x-auto pb-6">
-      {activeDays.map((day) => (
-        <DayColumn key={day.id} day={day} />
-      ))}
+    <section aria-label="Trip itinerary">
+      <p role="status" className="mb-4 text-sm text-slate-600">
+        Showing {visibleCount} of {totalActivities} activities
+      </p>
+
+      <div className="flex items-start gap-5 overflow-x-auto pb-6">
+        {filteredDays.map(({ day, visibleActivities }) => (
+          <DayColumn key={day.id} day={day} visibleActivities={visibleActivities} />
+        ))}
+      </div>
     </section>
   )
 }

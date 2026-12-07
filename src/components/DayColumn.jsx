@@ -6,7 +6,7 @@ import ConfirmDialog from './ConfirmDialog'
 import ActivityDetailModal from './ActivityDetailModal'
 import { calculateDayTotals, formatMoney, formatDuration } from '../utils/helpers'
 
-export default function DayColumn({ day }) {
+export default function DayColumn({ day, visibleActivities = day.activities }) {
   const { dispatch } = useTrip()
 
   const [isEditing, setIsEditing] = useState(false)
@@ -16,12 +16,12 @@ export default function DayColumn({ day }) {
 
   const isUnscheduled = day.id === 'day-0'
 
-  // Calculate day totals
+  // Calculate totals using all original activities
   const totals = useMemo(() => calculateDayTotals(day.activities), [day.activities])
 
-  // Check if the day exceeds 12 hours
   const isOverpacked = !isUnscheduled && totals.duration > 720
 
+  // Rename a day
   function handleRename(title) {
     dispatch({
       type: 'RENAME_DAY',
@@ -35,6 +35,7 @@ export default function DayColumn({ day }) {
     setIsEditing(false)
   }
 
+  // Archive a day
   function handleArchive() {
     dispatch({
       type: 'ARCHIVE_DAY',
@@ -47,6 +48,7 @@ export default function DayColumn({ day }) {
     setShowArchiveDialog(false)
   }
 
+  // Add or update an activity
   function handleSaveActivity(values) {
     const lastModifiedAt = new Date().toISOString()
 
@@ -78,6 +80,7 @@ export default function DayColumn({ day }) {
     setActivityModal(null)
   }
 
+  // Delete an activity
   function handleDeleteActivity() {
     dispatch({
       type: 'DELETE_ACTIVITY',
@@ -106,9 +109,11 @@ export default function DayColumn({ day }) {
           <h2 className="text-lg font-bold text-slate-900">{day.title}</h2>
         )}
 
-        {/* Number of activities */}
+        {/* Total and matching activity counts */}
         <p className="mt-1 text-sm text-slate-600">
           {day.activities.length} {day.activities.length === 1 ? 'activity' : 'activities'}
+          {visibleActivities.length !== day.activities.length &&
+            ` · ${visibleActivities.length} matching`}
         </p>
 
         {/* Day totals */}
@@ -160,9 +165,9 @@ export default function DayColumn({ day }) {
         )}
       </div>
 
-      {/* Activity list */}
+      {/* Display matching activities only */}
       <div className="space-y-3">
-        {day.activities.map((activity) => (
+        {visibleActivities.map((activity) => (
           <ActivityCard
             key={activity.id}
             activity={activity}
@@ -182,11 +187,19 @@ export default function DayColumn({ day }) {
           />
         ))}
 
-        {/* Empty state */}
-        {day.activities.length === 0 && (
-          <p className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600">
-            No activities yet.
-          </p>
+        {/* Empty and no-results states */}
+        {visibleActivities.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600">
+            {day.activities.length === 0 ? (
+              <p>No activities yet.</p>
+            ) : (
+              <>
+                <p className="font-medium">No matching activities.</p>
+
+                <p className="mt-1 text-xs">Try changing your search or filters.</p>
+              </>
+            )}
+          </div>
         )}
 
         {/* Add activity button */}
@@ -211,7 +224,7 @@ export default function DayColumn({ day }) {
         />
       )}
 
-      {/* Activity add, view and edit modal */}
+      {/* Activity details modal */}
       {activityModal && (
         <ActivityDetailModal
           mode={activityModal.mode}
@@ -221,7 +234,7 @@ export default function DayColumn({ day }) {
         />
       )}
 
-      {/* Activity deletion confirmation */}
+      {/* Delete activity confirmation */}
       {activityToDelete && (
         <ConfirmDialog
           title="Delete Activity"
