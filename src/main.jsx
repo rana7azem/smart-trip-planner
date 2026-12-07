@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App.jsx'
 import TripProvider from './context/TripProvider.jsx'
+import SettingsProvider from './context/SettingsProvider.jsx'
 import { worker } from './mocks/browser'
 
 async function enableMocking() {
@@ -11,20 +12,14 @@ async function enableMocking() {
   })
 }
 
-async function bootstrap() {
-  await enableMocking()
-
+enableMocking().then(() => {
   createRoot(document.getElementById('root')).render(
     <StrictMode>
-      <TripProvider>
-        <App />
-      </TripProvider>
+      <SettingsProvider>
+        <TripProvider>
+          <App />
+        </TripProvider>
+      </SettingsProvider>
     </StrictMode>
   )
-}
-
-bootstrap().catch((error) => {
-  console.error('Failed to initialize the application:', error)
-
-  document.getElementById('root').textContent = 'Unable to start Tripwise. Please refresh the page.'
 })

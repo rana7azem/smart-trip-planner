@@ -24,7 +24,7 @@ function App() {
   useUndoRedoShortcuts()
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50 transition-colors dark:bg-slate-900">
       <Header />
 
       <main className="mx-auto max-w-7xl p-6">
@@ -41,13 +41,17 @@ function App() {
         )}
 
         <section className="mb-8">
-          <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-teal-700">
+          <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-teal-700 dark:text-teal-400">
             Your Travel Workspace
           </p>
 
-          <h1 className="mb-2 text-4xl font-bold text-slate-900">{state.trip.title}</h1>
+          <h1 className="mb-2 text-4xl font-bold text-slate-900 dark:text-slate-100">
+            {state.trip.title}
+          </h1>
 
-          <p className="text-slate-600">Organize your itinerary and make every moment count.</p>
+          <p className="text-slate-600 dark:text-slate-400">
+            Organize your itinerary and make every moment count.
+          </p>
 
           <BudgetSummary />
         </section>

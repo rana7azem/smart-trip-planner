@@ -1,7 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { useSettings } from '../context/SettingsContext'
 import { ACTIVITY_TAGS, validateActivity } from '../utils/validators'
+import { formatMoney } from '../utils/helpers'
 
 export default function ActivityDetailModal({ activity, onSave, onClose, mode = 'edit' }) {
+  const { currency } = useSettings()
+
   const dialogRef = useRef(null)
   const titleId = useId()
 
@@ -16,6 +20,11 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
   const [errors, setErrors] = useState({})
 
   const isReadOnly = mode === 'view'
+
+  const numericCost = Number(form.cost)
+
+  const hasValidCost =
+    String(form.cost).trim() !== '' && Number.isFinite(numericCost) && numericCost >= 0
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -66,7 +75,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
   }
 
   const inputClass =
-    'w-full rounded-lg border border-slate-300 px-3 py-2 text-slate-900 focus:outline-2 focus:outline-teal-600 disabled:bg-slate-100'
+    'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-900 focus:outline-2 focus:outline-teal-600 disabled:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:focus:outline-teal-400 dark:disabled:bg-slate-700'
 
   return (
     <dialog
@@ -76,10 +85,10 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
         event.preventDefault()
         onClose()
       }}
-      className="m-auto max-h-[90vh] w-[92%] max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl backdrop:bg-black/50"
+      className="m-auto max-h-[90vh] w-[92%] max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl backdrop:bg-black/50 dark:border dark:border-slate-700 dark:bg-slate-800 dark:backdrop:bg-black/70"
     >
       <div className="mb-6 flex items-center justify-between">
-        <h2 id={titleId} className="text-xl font-bold text-slate-900">
+        <h2 id={titleId} className="text-xl font-bold text-slate-900 dark:text-slate-100">
           {mode === 'add' ? 'Add Activity' : mode === 'view' ? 'Activity Details' : 'Edit Activity'}
         </h2>
 
@@ -87,7 +96,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           type="button"
           aria-label="Close activity dialog"
           onClick={onClose}
-          className="rounded-lg px-3 py-1 text-xl text-slate-600 hover:bg-slate-100"
+          className="rounded-lg px-3 py-1 text-xl text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-700"
         >
           ×
         </button>
@@ -97,7 +106,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
         <div>
           <label
             htmlFor={`${titleId}-name`}
-            className="mb-1 block text-sm font-medium text-slate-700"
+            className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
           >
             Activity Title *
           </label>
@@ -115,7 +124,11 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           />
 
           {errors.title && (
-            <p id={`${titleId}-name-error`} role="alert" className="mt-1 text-sm text-red-700">
+            <p
+              id={`${titleId}-name-error`}
+              role="alert"
+              className="mt-1 text-sm text-red-700 dark:text-red-400"
+            >
               {errors.title}
             </p>
           )}
@@ -124,7 +137,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
         <div>
           <label
             htmlFor={`${titleId}-notes`}
-            className="mb-1 block text-sm font-medium text-slate-700"
+            className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
           >
             Notes / Description
           </label>
@@ -143,7 +156,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           <div>
             <label
               htmlFor={`${titleId}-duration`}
-              className="mb-1 block text-sm font-medium text-slate-700"
+              className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
             >
               Duration (minutes) *
             </label>
@@ -165,7 +178,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
               <p
                 id={`${titleId}-duration-error`}
                 role="alert"
-                className="mt-1 text-sm text-red-700"
+                className="mt-1 text-sm text-red-700 dark:text-red-400"
               >
                 {errors.duration}
               </p>
@@ -175,26 +188,74 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           <div>
             <label
               htmlFor={`${titleId}-cost`}
-              className="mb-1 block text-sm font-medium text-slate-700"
+              className="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300"
             >
-              Estimated Cost (EGP) *
+              {isReadOnly ? `Estimated Cost (${currency})` : 'Estimated Cost (EGP) *'}
             </label>
 
-            <input
-              id={`${titleId}-cost`}
-              type="number"
-              min="0"
-              step="0.01"
-              disabled={isReadOnly}
-              value={form.cost}
-              aria-invalid={Boolean(errors.cost)}
-              aria-describedby={errors.cost ? `${titleId}-cost-error` : undefined}
-              onChange={(event) => updateField('cost', event.target.value)}
-              className={inputClass}
-            />
+            {isReadOnly ? (
+              <>
+                <input
+                  id={`${titleId}-cost`}
+                  type="text"
+                  disabled
+                  value={hasValidCost ? formatMoney(numericCost, currency) : ''}
+                  className={inputClass}
+                />
+
+                {currency !== 'EGP' && hasValidCost && (
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Original cost: {formatMoney(numericCost, 'EGP')}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <input
+                  id={`${titleId}-cost`}
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={form.cost}
+                  aria-invalid={Boolean(errors.cost)}
+                  aria-describedby={
+                    [
+                      currency !== 'EGP' ? `${titleId}-cost-help` : '',
+                      errors.cost ? `${titleId}-cost-error` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ') || undefined
+                  }
+                  onChange={(event) => updateField('cost', event.target.value)}
+                  className={inputClass}
+                />
+
+                {currency !== 'EGP' && (
+                  <p
+                    id={`${titleId}-cost-help`}
+                    className="mt-1 text-xs text-slate-500 dark:text-slate-400"
+                  >
+                    Enter the original cost in EGP.
+                  </p>
+                )}
+
+                {currency !== 'EGP' && hasValidCost && (
+                  <p
+                    aria-live="polite"
+                    className="mt-2 rounded-lg bg-teal-50 p-2 text-sm font-medium text-teal-800 dark:bg-teal-950 dark:text-teal-300"
+                  >
+                    Approx. {formatMoney(numericCost, currency)}
+                  </p>
+                )}
+              </>
+            )}
 
             {errors.cost && (
-              <p id={`${titleId}-cost-error`} role="alert" className="mt-1 text-sm text-red-700">
+              <p
+                id={`${titleId}-cost-error`}
+                role="alert"
+                className="mt-1 text-sm text-red-700 dark:text-red-400"
+              >
                 {errors.cost}
               </p>
             )}
@@ -202,20 +263,22 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
         </div>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-medium text-slate-700">Category Tags</legend>
+          <legend className="mb-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+            Category Tags
+          </legend>
 
           <div className="flex flex-wrap gap-3">
             {ACTIVITY_TAGS.map((tag) => (
               <label
                 key={tag}
-                className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                className="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
               >
                 <input
                   type="checkbox"
                   disabled={isReadOnly}
                   checked={form.tags.includes(tag)}
                   onChange={() => toggleTag(tag)}
-                  className="accent-teal-700"
+                  className="accent-teal-700 dark:accent-teal-400"
                 />
 
                 {tag}
@@ -224,17 +287,17 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           </div>
 
           {errors.tags && (
-            <p role="alert" className="mt-2 text-sm text-red-700">
+            <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
               {errors.tags}
             </p>
           )}
         </fieldset>
 
-        <div className="flex justify-end gap-3 border-t border-slate-200 pt-4">
+        <div className="flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-slate-300 px-4 py-2 text-slate-700 hover:bg-slate-100"
+            className="rounded-lg border border-slate-300 px-4 py-2 text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
           >
             {isReadOnly ? 'Close' : 'Cancel'}
           </button>
@@ -242,7 +305,7 @@ export default function ActivityDetailModal({ activity, onSave, onClose, mode = 
           {!isReadOnly && (
             <button
               type="submit"
-              className="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
+              className="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
             >
               Save Activity
             </button>

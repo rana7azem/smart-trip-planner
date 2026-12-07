@@ -1,3 +1,12 @@
+// Fixed mock exchange rates for currency display
+// All original trip amounts are stored in EGP
+
+const EXCHANGE_RATES = {
+  EGP: 1,
+  USD: 50,
+  EUR: 55,
+}
+
 export function calculateDayTotals(activities) {
   return activities.reduce(
     (totals, activity) => ({
@@ -49,8 +58,20 @@ export function formatDuration(minutes) {
   return `${hours} hr ${remainingMinutes} min`
 }
 
+export function convertCurrency(amount, currency = 'EGP') {
+  const rate = Object.hasOwn(EXCHANGE_RATES, currency)
+    ? EXCHANGE_RATES[currency]
+    : EXCHANGE_RATES.EGP
+
+  return amount / rate
+}
+
 export function formatMoney(amount, currency = 'EGP') {
-  return `${amount.toLocaleString('en-US', {
+  const supportedCurrency = Object.hasOwn(EXCHANGE_RATES, currency) ? currency : 'EGP'
+
+  const convertedAmount = convertCurrency(amount, supportedCurrency)
+
+  return `${convertedAmount.toLocaleString('en-US', {
     maximumFractionDigits: 2,
-  })} ${currency}`
+  })} ${supportedCurrency}`
 }

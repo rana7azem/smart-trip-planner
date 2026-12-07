@@ -2,11 +2,83 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Global Theme Colors */
+
+:root {
+  color-scheme: light;
+
+  --page-background: #f8fafc;
+  --surface-background: #ffffff;
+  --primary-text: #0f172a;
+  --secondary-text: #475569;
+  --border-color: #e2e8f0;
+  --focus-color: #0d9488;
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: #cbd5e1;
+}
+
+:root.dark {
+  color-scheme: dark;
+
+  --page-background: #0f172a;
+  --surface-background: #1e293b;
+  --primary-text: #f1f5f9;
+  --secondary-text: #94a3b8;
+  --border-color: #334155;
+  --focus-color: #2dd4bf;
+  --scrollbar-track: #0f172a;
+  --scrollbar-thumb: #475569;
+}
+
+/* Global Styles */
+
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
   font-family: Arial, sans-serif;
+  background-color: var(--page-background);
+  color: var(--primary-text);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+/* Scrollbar Styling */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+/* Text Selection */
+
+::selection {
+  background-color: #99f6e4;
+  color: #134e4a;
+}
+
+.dark ::selection {
+  background-color: #115e59;
+  color: #ccfbf1;
 }
 
 /* Drag and Drop Styles */
@@ -39,7 +111,7 @@ input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #0d9488;
+  outline: 3px solid var(--focus-color);
   outline-offset: 3px;
 }
 

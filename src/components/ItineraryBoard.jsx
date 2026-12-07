@@ -35,7 +35,7 @@ export default function ItineraryBoard({ query = '', tags = [] }) {
   return (
     <section aria-label="Trip itinerary">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-slate-600">
+        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
           Showing {visibleCount} of {totalActivities} activities
         </p>
 

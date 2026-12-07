@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTrip } from '../context/TripContext'
+import { useSettings } from '../context/SettingsContext'
 import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
@@ -11,6 +12,7 @@ import { allowActivityDrop, getDraggedActivity, calculateDropIndex } from '../ut
 
 export default function DayColumn({ day, visibleActivities = day.activities }) {
   const { state, dispatch } = useTrip()
+  const { currency } = useSettings()
 
   const [isEditing, setIsEditing] = useState(false)
   const [showArchiveDialog, setShowArchiveDialog] = useState(false)
@@ -18,7 +20,6 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
   const [activityToDelete, setActivityToDelete] = useState(null)
 
   const isUnscheduled = day.id === 'day-0'
-
   const totals = useMemo(() => calculateDayTotals(day.activities), [day.activities])
 
   const isOverpacked = !isUnscheduled && totals.duration > 720
@@ -149,7 +150,7 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
 
   return (
     <section
-      className="day-column w-80 shrink-0 rounded-2xl border border-slate-200 bg-slate-100 p-4"
+      className="day-column w-80 shrink-0 rounded-2xl border border-slate-200 bg-slate-100 p-4 transition-colors dark:border-slate-700 dark:bg-slate-800"
       onDragOver={allowActivityDrop}
       onDrop={handleColumnDrop}
       aria-label={day.title}
@@ -163,33 +164,37 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
             onCancel={() => setIsEditing(false)}
           />
         ) : (
-          <h2 className="text-lg font-bold text-slate-900">{day.title}</h2>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">{day.title}</h2>
         )}
 
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
           {day.activities.length} {day.activities.length === 1 ? 'activity' : 'activities'}
           {visibleActivities.length !== day.activities.length &&
             ` · ${visibleActivities.length} matching`}
         </p>
 
-        <div className="mt-3 space-y-2 rounded-lg bg-white p-3">
+        <div className="mt-3 space-y-2 rounded-lg bg-white p-3 transition-colors dark:bg-slate-900">
           <div className="flex justify-between text-sm">
-            <span className="text-slate-600">Total Duration</span>
+            <span className="text-slate-600 dark:text-slate-300">Total Duration</span>
 
-            <span className="font-medium text-slate-900">{formatDuration(totals.duration)}</span>
+            <span className="font-medium text-slate-900 dark:text-slate-100">
+              {formatDuration(totals.duration)}
+            </span>
           </div>
 
           <div className="flex justify-between text-sm">
-            <span className="text-slate-600">Total Cost</span>
+            <span className="text-slate-600 dark:text-slate-300">Total Cost</span>
 
-            <span className="font-semibold text-teal-700">{formatMoney(totals.cost)}</span>
+            <span className="font-semibold text-teal-700 dark:text-teal-400">
+              {formatMoney(totals.cost, currency)}
+            </span>
           </div>
         </div>
 
         {isOverpacked && (
           <p
             role="alert"
-            className="mt-3 rounded-lg bg-red-100 p-3 text-sm font-semibold text-red-800"
+            className="mt-3 rounded-lg bg-red-100 p-3 text-sm font-semibold text-red-800 dark:bg-red-950 dark:text-red-300"
           >
             ⚠ Overpacked Day — More than 12 hours.
           </p>
@@ -201,7 +206,7 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
               type="button"
               aria-label={`Rename ${day.title}`}
               onClick={() => setIsEditing(true)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-200"
+              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 transition-colors hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-700"
             >
               Rename
             </button>
@@ -210,7 +215,7 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
               type="button"
               aria-label={`Archive ${day.title}`}
               onClick={() => setShowArchiveDialog(true)}
-              className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-50"
+              className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 transition-colors hover:bg-red-50 dark:border-red-900 dark:bg-red-950 dark:text-red-300 dark:hover:bg-red-900"
             >
               Archive
             </button>
@@ -267,7 +272,7 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
         })}
 
         {visibleActivities.length === 0 && (
-          <div className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600">
+          <div className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
             {day.activities.length === 0 ? (
               <>
                 <p>No activities yet.</p>
@@ -288,7 +293,7 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           type="button"
           aria-label={`Add activity to ${day.title}`}
           onClick={() => setActivityModal({ mode: 'add' })}
-          className="w-full rounded-xl border border-dashed border-teal-600 py-3 text-sm font-medium text-teal-700 hover:bg-teal-50"
+          className="w-full rounded-xl border border-dashed border-teal-600 py-3 text-sm font-medium text-teal-700 transition-colors hover:bg-teal-50 dark:border-teal-500 dark:text-teal-400 dark:hover:bg-teal-900/40"
         >
           + Add Activity
         </button>
