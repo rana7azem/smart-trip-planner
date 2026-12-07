@@ -2,12 +2,22 @@ import Header from './components/Header'
 import Toolbar from './components/Toolbar'
 import ItineraryBoard from './components/ItineraryBoard'
 import BudgetSummary from './components/BudgetSummary'
+import ConflictResolution from './components/ConflictResolution'
+
 import { useTrip } from './context/TripContext'
 import useUrlFilters from './hooks/useUrlFilters'
 import useUndoRedoShortcuts from './hooks/useUndoRedoShortcuts'
 
 function App() {
-  const { state } = useTrip()
+  const {
+    state,
+    serverVersion,
+    conflict,
+    isResolving,
+    isOnline,
+    keepLocalChanges,
+    useServerVersion,
+  } = useTrip()
 
   const { query, tags, setQuery, toggleTag, clearTags, clearFilters } = useUrlFilters()
 
@@ -18,6 +28,18 @@ function App() {
       <Header />
 
       <main className="mx-auto max-w-7xl p-6">
+        {conflict && (
+          <ConflictResolution
+            localState={state}
+            serverState={conflict.serverState}
+            localVersion={serverVersion}
+            serverVersion={conflict.serverVersion}
+            onKeepLocal={keepLocalChanges}
+            onUseServer={useServerVersion}
+            isResolving={isResolving || !isOnline}
+          />
+        )}
+
         <section className="mb-8">
           <p className="mb-2 text-sm font-semibold uppercase tracking-widest text-teal-700">
             Your Travel Workspace

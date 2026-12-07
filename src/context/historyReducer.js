@@ -14,6 +14,14 @@ export function historyReducer(history, action) {
   const { past, present, future } = history
 
   switch (action.type) {
+    case 'ROLLBACK_HISTORY': {
+      return action.payload.history
+    }
+
+    case 'REPLACE_STATE': {
+      return createHistoryState(action.payload.state)
+    }
+
     case 'UNDO': {
       if (past.length === 0) {
         return history
