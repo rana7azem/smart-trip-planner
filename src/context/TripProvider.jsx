@@ -1,17 +1,24 @@
-import { useMemo, useReducer } from 'react'
+import { useReducer, useMemo } from 'react'
 import { TripContext } from './TripContext'
-import { tripReducer } from './tripReducer'
 import { initialState } from './initialState'
+import { historyReducer, createHistoryState } from './historyReducer'
 
 export default function TripProvider({ children }) {
-  const [state, dispatch] = useReducer(tripReducer, initialState)
+  const [history, dispatch] = useReducer(historyReducer, initialState, createHistoryState)
+
+  const state = history.present
+
+  const canUndo = history.past.length > 0
+  const canRedo = history.future.length > 0
 
   const value = useMemo(
     () => ({
       state,
       dispatch,
+      canUndo,
+      canRedo,
     }),
-    [state, dispatch]
+    [state, dispatch, canUndo, canRedo]
   )
 
   return <TripContext.Provider value={value}>{children}</TripContext.Provider>

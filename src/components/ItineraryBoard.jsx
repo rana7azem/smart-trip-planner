@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useTrip } from '../context/TripContext'
 import { filterActivities } from '../utils/filterActivities'
 import DayColumn from './DayColumn'
+import UndoRedoControls from './UndoRedoControls'
 
 export default function ItineraryBoard({ query = '', tags = [] }) {
   const { state } = useTrip()
@@ -33,9 +34,13 @@ export default function ItineraryBoard({ query = '', tags = [] }) {
 
   return (
     <section aria-label="Trip itinerary">
-      <p role="status" className="mb-4 text-sm text-slate-600">
-        Showing {visibleCount} of {totalActivities} activities
-      </p>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p role="status" className="text-sm text-slate-600">
+          Showing {visibleCount} of {totalActivities} activities
+        </p>
+
+        <UndoRedoControls />
+      </div>
 
       <div className="flex items-start gap-5 overflow-x-auto pb-6">
         {filteredDays.map(({ day, visibleActivities }) => (

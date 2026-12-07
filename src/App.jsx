@@ -4,11 +4,14 @@ import ItineraryBoard from './components/ItineraryBoard'
 import BudgetSummary from './components/BudgetSummary'
 import { useTrip } from './context/TripContext'
 import useUrlFilters from './hooks/useUrlFilters'
+import useUndoRedoShortcuts from './hooks/useUndoRedoShortcuts'
 
 function App() {
   const { state } = useTrip()
 
   const { query, tags, setQuery, toggleTag, clearTags, clearFilters } = useUrlFilters()
+
+  useUndoRedoShortcuts()
 
   return (
     <div className="min-h-screen bg-slate-50">
