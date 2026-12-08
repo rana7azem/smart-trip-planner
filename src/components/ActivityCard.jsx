@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { useSettings } from '../context/SettingsContext'
 import { formatMoney } from '../utils/helpers'
 import { startActivityDrag } from '../utils/dragAndDrop'
@@ -10,7 +10,10 @@ const tagStyles = {
   Sightseeing: 'bg-teal-100 text-teal-800 dark:bg-teal-950 dark:text-teal-300',
 }
 
-export default function ActivityCard({
+const moveButtonClass =
+  'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus-visible:outline-teal-400'
+
+function ActivityCard({
   activity,
   dayId,
   onView,
@@ -37,9 +40,6 @@ export default function ActivityCard({
   function handleDragEnd() {
     setIsDragging(false)
   }
-
-  const moveButtonClass =
-    'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 disabled:cursor-not-allowed disabled:opacity-30 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-teal-900 dark:focus-visible:outline-teal-400'
 
   return (
     <article
@@ -181,3 +181,5 @@ export default function ActivityCard({
     </article>
   )
 }
+
+export default memo(ActivityCard)

@@ -1,16 +1,90 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { useTrip } from '../context/TripContext'
 import { useSettings } from '../context/SettingsContext'
 import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
 import ActivityDetailModal from './ActivityDetailModal'
+import VirtualizedActivityList from './VirtualizedActivityList'
 
 import { calculateDayTotals, formatMoney, formatDuration } from '../utils/helpers'
 
 import { allowActivityDrop, getDraggedActivity, calculateDropIndex } from '../utils/dragAndDrop'
 
-export default function DayColumn({ day, visibleActivities = day.activities }) {
+const ActivityItem = memo(function ActivityItem({
+  activity,
+  dayId,
+  activityIndex,
+  activityCount,
+  previousDayId,
+  nextDayId,
+  onView,
+  onEdit,
+  onDelete,
+  onMove,
+  onDrop,
+}) {
+  const handleView = useCallback(() => {
+    onView(activity)
+  }, [onView, activity])
+
+  const handleEdit = useCallback(() => {
+    onEdit(activity)
+  }, [onEdit, activity])
+
+  const handleDelete = useCallback(() => {
+    onDelete(activity)
+  }, [onDelete, activity])
+
+  const handleMoveUp = useCallback(() => {
+    onMove(activity.id, dayId, dayId, activityIndex - 1)
+  }, [onMove, activity.id, dayId, activityIndex])
+
+  const handleMoveDown = useCallback(() => {
+    onMove(activity.id, dayId, dayId, activityIndex + 1)
+  }, [onMove, activity.id, dayId, activityIndex])
+
+  const handleMoveLeft = useCallback(() => {
+    if (!previousDayId) return
+
+    onMove(activity.id, dayId, previousDayId)
+  }, [onMove, activity.id, dayId, previousDayId])
+
+  const handleMoveRight = useCallback(() => {
+    if (!nextDayId) return
+
+    onMove(activity.id, dayId, nextDayId)
+  }, [onMove, activity.id, dayId, nextDayId])
+
+  const handleDrop = useCallback(
+    (event) => {
+      onDrop(event, activity.id)
+    },
+    [onDrop, activity.id]
+  )
+
+  return (
+    <div className="activity-drop-target" onDragOver={allowActivityDrop} onDrop={handleDrop}>
+      <ActivityCard
+        activity={activity}
+        dayId={dayId}
+        onView={handleView}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        canMoveUp={activityIndex > 0}
+        canMoveDown={activityIndex < activityCount - 1}
+        canMoveLeft={Boolean(previousDayId)}
+        canMoveRight={Boolean(nextDayId)}
+        onMoveUp={handleMoveUp}
+        onMoveDown={handleMoveDown}
+        onMoveLeft={handleMoveLeft}
+        onMoveRight={handleMoveRight}
+      />
+    </div>
+  )
+})
+
+function DayColumn({ day, visibleActivities = day.activities }) {
   const { state, dispatch } = useTrip()
   const { currency } = useSettings()
 
@@ -20,31 +94,46 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
   const [activityToDelete, setActivityToDelete] = useState(null)
 
   const isUnscheduled = day.id === 'day-0'
+
   const totals = useMemo(() => calculateDayTotals(day.activities), [day.activities])
 
   const isOverpacked = !isUnscheduled && totals.duration > 720
 
-  const activeDays = state.trip.days.filter((item) => !item.archived)
+  const activeDays = useMemo(
+    () => state.trip.days.filter((item) => !item.archived),
+    [state.trip.days]
+  )
 
-  const dayIndex = activeDays.findIndex((item) => item.id === day.id)
+  const dayIndex = useMemo(
+    () => activeDays.findIndex((item) => item.id === day.id),
+    [activeDays, day.id]
+  )
 
-  const previousDay = activeDays[dayIndex - 1]
-  const nextDay = activeDays[dayIndex + 1]
+  const previousDayId = activeDays[dayIndex - 1]?.id
+  const nextDayId = activeDays[dayIndex + 1]?.id
 
-  function handleRename(title) {
-    dispatch({
-      type: 'RENAME_DAY',
-      payload: {
-        id: day.id,
-        title,
-        lastModifiedAt: new Date().toISOString(),
-      },
-    })
+  const activityIndexMap = useMemo(
+    () => new Map(day.activities.map((activity, index) => [activity.id, index])),
+    [day.activities]
+  )
 
-    setIsEditing(false)
-  }
+  const handleRename = useCallback(
+    (title) => {
+      dispatch({
+        type: 'RENAME_DAY',
+        payload: {
+          id: day.id,
+          title,
+          lastModifiedAt: new Date().toISOString(),
+        },
+      })
 
-  function handleArchive() {
+      setIsEditing(false)
+    },
+    [dispatch, day.id]
+  )
+
+  const handleArchive = useCallback(() => {
     dispatch({
       type: 'ARCHIVE_DAY',
       payload: {
@@ -54,40 +143,43 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     })
 
     setShowArchiveDialog(false)
-  }
+  }, [dispatch, day.id])
 
-  function handleSaveActivity(values) {
-    const lastModifiedAt = new Date().toISOString()
+  const handleSaveActivity = useCallback(
+    (values) => {
+      const lastModifiedAt = new Date().toISOString()
 
-    if (activityModal.mode === 'add') {
-      dispatch({
-        type: 'ADD_ACTIVITY',
-        payload: {
-          dayId: day.id,
-          activity: {
-            ...values,
-            id: crypto.randomUUID(),
-            version: 1,
+      if (activityModal.mode === 'add') {
+        dispatch({
+          type: 'ADD_ACTIVITY',
+          payload: {
+            dayId: day.id,
+            activity: {
+              ...values,
+              id: crypto.randomUUID(),
+              version: 1,
+              lastModifiedAt,
+            },
+          },
+        })
+      } else if (activityModal.mode === 'edit') {
+        dispatch({
+          type: 'UPDATE_ACTIVITY',
+          payload: {
+            dayId: day.id,
+            activityId: activityModal.activity.id,
+            updates: values,
             lastModifiedAt,
           },
-        },
-      })
-    } else if (activityModal.mode === 'edit') {
-      dispatch({
-        type: 'UPDATE_ACTIVITY',
-        payload: {
-          dayId: day.id,
-          activityId: activityModal.activity.id,
-          updates: values,
-          lastModifiedAt,
-        },
-      })
-    }
+        })
+      }
 
-    setActivityModal(null)
-  }
+      setActivityModal(null)
+    },
+    [dispatch, day.id, activityModal]
+  )
 
-  function handleDeleteActivity() {
+  const handleDeleteActivity = useCallback(() => {
     dispatch({
       type: 'DELETE_ACTIVITY',
       payload: {
@@ -98,55 +190,113 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     })
 
     setActivityToDelete(null)
-  }
+  }, [dispatch, day.id, activityToDelete])
 
-  function moveActivity(activityId, sourceDayId, targetDayId, targetIndex) {
-    dispatch({
-      type: 'MOVE_ACTIVITY',
-      payload: {
-        activityId,
-        sourceDayId,
-        targetDayId,
-        targetIndex,
-        lastModifiedAt: new Date().toISOString(),
-      },
+  const handleViewActivity = useCallback((activity) => {
+    setActivityModal({
+      mode: 'view',
+      activity,
     })
-  }
+  }, [])
 
-  function handleColumnDrop(event) {
-    event.preventDefault()
-    event.stopPropagation()
+  const handleEditActivity = useCallback((activity) => {
+    setActivityModal({
+      mode: 'edit',
+      activity,
+    })
+  }, [])
 
-    const dragged = getDraggedActivity(event)
+  const handleRequestDelete = useCallback((activity) => {
+    setActivityToDelete(activity)
+  }, [])
 
-    if (!dragged) return
+  const moveActivity = useCallback(
+    (activityId, sourceDayId, targetDayId, targetIndex) => {
+      dispatch({
+        type: 'MOVE_ACTIVITY',
+        payload: {
+          activityId,
+          sourceDayId,
+          targetDayId,
+          targetIndex,
+          lastModifiedAt: new Date().toISOString(),
+        },
+      })
+    },
+    [dispatch]
+  )
 
-    moveActivity(dragged.activityId, dragged.sourceDayId, day.id)
-  }
+  const handleColumnDrop = useCallback(
+    (event) => {
+      event.preventDefault()
+      event.stopPropagation()
 
-  function handleActivityDrop(event, targetActivityId) {
-    event.preventDefault()
-    event.stopPropagation()
+      const dragged = getDraggedActivity(event)
 
-    const dragged = getDraggedActivity(event)
+      if (!dragged) return
 
-    if (!dragged) return
+      moveActivity(dragged.activityId, dragged.sourceDayId, day.id)
+    },
+    [moveActivity, day.id]
+  )
 
-    if (dragged.activityId === targetActivityId) return
+  const handleActivityDrop = useCallback(
+    (event, targetActivityId) => {
+      event.preventDefault()
+      event.stopPropagation()
 
-    const rect = event.currentTarget.getBoundingClientRect()
+      const dragged = getDraggedActivity(event)
 
-    const insertAfter = event.clientY > rect.top + rect.height / 2
+      if (!dragged) return
 
-    const targetIndex = calculateDropIndex(
-      day.activities,
-      dragged.activityId,
-      targetActivityId,
-      insertAfter
-    )
+      if (dragged.activityId === targetActivityId) return
 
-    moveActivity(dragged.activityId, dragged.sourceDayId, day.id, targetIndex)
-  }
+      const rect = event.currentTarget.getBoundingClientRect()
+
+      const insertAfter = event.clientY > rect.top + rect.height / 2
+
+      const targetIndex = calculateDropIndex(
+        day.activities,
+        dragged.activityId,
+        targetActivityId,
+        insertAfter
+      )
+
+      moveActivity(dragged.activityId, dragged.sourceDayId, day.id, targetIndex)
+    },
+    [day.activities, day.id, moveActivity]
+  )
+
+  // Stable renderer shared by normal and virtualized activity lists.
+  const renderActivity = useCallback(
+    (activity) => (
+      <ActivityItem
+        activity={activity}
+        dayId={day.id}
+        activityIndex={activityIndexMap.get(activity.id)}
+        activityCount={day.activities.length}
+        previousDayId={previousDayId}
+        nextDayId={nextDayId}
+        onView={handleViewActivity}
+        onEdit={handleEditActivity}
+        onDelete={handleRequestDelete}
+        onMove={moveActivity}
+        onDrop={handleActivityDrop}
+      />
+    ),
+    [
+      day.id,
+      day.activities.length,
+      activityIndexMap,
+      previousDayId,
+      nextDayId,
+      handleViewActivity,
+      handleEditActivity,
+      handleRequestDelete,
+      moveActivity,
+      handleActivityDrop,
+    ]
+  )
 
   return (
     <section
@@ -224,52 +374,14 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
       </div>
 
       <div className="space-y-3">
-        {visibleActivities.map((activity) => {
-          const activityIndex = day.activities.findIndex((item) => item.id === activity.id)
-
-          return (
-            <div
-              key={activity.id}
-              className="activity-drop-target"
-              onDragOver={allowActivityDrop}
-              onDrop={(event) => handleActivityDrop(event, activity.id)}
-            >
-              <ActivityCard
-                activity={activity}
-                dayId={day.id}
-                onView={() =>
-                  setActivityModal({
-                    mode: 'view',
-                    activity,
-                  })
-                }
-                onEdit={() =>
-                  setActivityModal({
-                    mode: 'edit',
-                    activity,
-                  })
-                }
-                onDelete={() => setActivityToDelete(activity)}
-                canMoveUp={activityIndex > 0}
-                canMoveDown={activityIndex < day.activities.length - 1}
-                canMoveLeft={Boolean(previousDay)}
-                canMoveRight={Boolean(nextDay)}
-                onMoveUp={() => moveActivity(activity.id, day.id, day.id, activityIndex - 1)}
-                onMoveDown={() => moveActivity(activity.id, day.id, day.id, activityIndex + 1)}
-                onMoveLeft={() => {
-                  if (!previousDay) return
-
-                  moveActivity(activity.id, day.id, previousDay.id)
-                }}
-                onMoveRight={() => {
-                  if (!nextDay) return
-
-                  moveActivity(activity.id, day.id, nextDay.id)
-                }}
-              />
-            </div>
-          )
-        })}
+        {/* Virtualization is enabled automatically for large activity lists. */}
+        {visibleActivities.length > 0 && (
+          <VirtualizedActivityList
+            activities={visibleActivities}
+            renderActivity={renderActivity}
+            dayTitle={day.title}
+          />
+        )}
 
         {visibleActivities.length === 0 && (
           <div className="rounded-xl border border-dashed border-slate-400 p-6 text-center text-sm text-slate-600 dark:border-slate-600 dark:bg-slate-900/50 dark:text-slate-300">
@@ -298,6 +410,8 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
           + Add Activity
         </button>
       </div>
+
+      {/* Essential dialogs are eagerly loaded to support offline operations. */}
 
       {showArchiveDialog && (
         <ConfirmDialog
@@ -330,3 +444,5 @@ export default function DayColumn({ day, visibleActivities = day.activities }) {
     </section>
   )
 }
+
+export default memo(DayColumn)

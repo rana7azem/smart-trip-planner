@@ -4,9 +4,10 @@ import './index.css'
 import App from './App.jsx'
 import TripProvider from './context/TripProvider.jsx'
 import SettingsProvider from './context/SettingsProvider.jsx'
-import { worker } from './mocks/browser'
 
 async function enableMocking() {
+  const { worker } = await import('./mocks/browser')
+
   return worker.start({
     onUnhandledRequest: 'bypass',
   })

@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { useTrip } from '../context/TripContext'
 import { filterActivities } from '../utils/filterActivities'
 import DayColumn from './DayColumn'
 import UndoRedoControls from './UndoRedoControls'
 
-export default function ItineraryBoard({ query = '', tags = [] }) {
+const EMPTY_TAGS = []
+
+function ItineraryBoard({ query = '', tags = EMPTY_TAGS }) {
   const { state } = useTrip()
 
   // Get all non-archived days
@@ -13,24 +15,35 @@ export default function ItineraryBoard({ query = '', tags = [] }) {
     [state.trip.days]
   )
 
-  // Apply search and category filters
+  // Check whether search or category filters are active
+  const hasActiveFilters = query.trim() !== '' || tags.length > 0
+
+  // Apply filters only when necessary
   const filteredDays = useMemo(
     () =>
       activeDays.map((day) => ({
         day,
-        visibleActivities: filterActivities(day.activities, query, tags),
+        visibleActivities: hasActiveFilters
+          ? filterActivities(day.activities, query, tags)
+          : day.activities,
       })),
-    [activeDays, query, tags]
+    [activeDays, query, tags, hasActiveFilters]
   )
 
-  // Count all activities
-  const totalActivities = activeDays.reduce((total, day) => total + day.activities.length, 0)
-
-  // Count matching activities
-  const visibleCount = filteredDays.reduce(
-    (total, item) => total + item.visibleActivities.length,
-    0
+  // Memoize the total number of activities
+  const totalActivities = useMemo(
+    () => activeDays.reduce((total, day) => total + day.activities.length, 0),
+    [activeDays]
   )
+
+  // Memoize the number of matching activities
+  const visibleCount = useMemo(() => {
+    if (!hasActiveFilters) {
+      return totalActivities
+    }
+
+    return filteredDays.reduce((total, item) => total + item.visibleActivities.length, 0)
+  }, [filteredDays, hasActiveFilters, totalActivities])
 
   return (
     <section aria-label="Trip itinerary">
@@ -50,3 +63,5 @@ export default function ItineraryBoard({ query = '', tags = [] }) {
     </section>
   )
 }
+
+export default memo(ItineraryBoard)

@@ -3,6 +3,7 @@ import { TripContext } from './TripContext'
 import { initialState } from './initialState'
 import { historyReducer, createHistoryState } from './historyReducer'
 import { loadState, saveState, isValidStoredState } from '../utils/storage'
+import { loadSyncMetadata, saveSyncMetadata } from '../utils/syncStorage'
 import {
   loadMutationQueue,
   saveMutationQueue,
@@ -19,6 +20,10 @@ function initializeHistory(defaultState) {
 }
 
 function isSameState(first, second) {
+  if (first === second) {
+    return true
+  }
+
   return JSON.stringify(first) === JSON.stringify(second)
 }
 
@@ -96,17 +101,25 @@ export default function TripProvider({ children }) {
 
   const { history, mutationQueue } = client
 
-  const [serverVersion, setServerVersion] = useState(null)
-  const [serverSnapshot, setServerSnapshot] = useState(null)
+  const [storedMetadata] = useState(loadSyncMetadata)
+
+  const [serverVersion, setServerVersion] = useState(storedMetadata?.serverVersion ?? null)
+
+  const [serverSnapshot, setServerSnapshot] = useState(storedMetadata?.serverSnapshot ?? null)
+
   const [syncStatus, setSyncStatus] = useState('loading')
   const [syncError, setSyncError] = useState('')
   const [retryCount, setRetryCount] = useState(0)
-  const [conflict, setConflict] = useState(null)
+
+  const [conflict, setConflict] = useState(storedMetadata?.conflict ?? null)
+
+  const [isInitialized, setIsInitialized] = useState(false)
   const [isResolving, setIsResolving] = useState(false)
   const [isPolling, setIsPolling] = useState(false)
 
   const confirmedHistoryRef = useRef(null)
   const latestHistoryRef = useRef(history)
+  const latestQueueRef = useRef(mutationQueue)
   const isSavingRef = useRef(false)
   const isPollingRef = useRef(false)
 
@@ -117,8 +130,11 @@ export default function TripProvider({ children }) {
   const canUndo = history.past.length > 0
   const canRedo = history.future.length > 0
 
-  const hasPendingChanges =
-    mutationQueue.length > 0 || (serverSnapshot !== null && !isSameState(state, serverSnapshot))
+  const hasPendingChanges = useMemo(
+    () =>
+      mutationQueue.length > 0 || (serverSnapshot !== null && !isSameState(state, serverSnapshot)),
+    [mutationQueue.length, state, serverSnapshot]
+  )
 
   const dispatch = useCallback((action) => {
     dispatchClient({
@@ -146,6 +162,10 @@ export default function TripProvider({ children }) {
   }, [history])
 
   useEffect(() => {
+    latestQueueRef.current = mutationQueue
+  }, [mutationQueue])
+
+  useEffect(() => {
     saveState(state)
   }, [state])
 
@@ -153,8 +173,29 @@ export default function TripProvider({ children }) {
     saveMutationQueue(mutationQueue)
   }, [mutationQueue])
 
-  // Initialize the server connection
+  // Persist synchronization metadata for safe recovery after reload.
   useEffect(() => {
+    if (!isInitialized) {
+      return
+    }
+
+    if (serverVersion === null || serverSnapshot === null) {
+      return
+    }
+
+    saveSyncMetadata({
+      serverVersion,
+      serverSnapshot,
+      conflict,
+    })
+  }, [isInitialized, serverVersion, serverSnapshot, conflict])
+
+  // Initialize and verify persisted server metadata.
+  useEffect(() => {
+    if (!isOnline || isInitialized) {
+      return
+    }
+
     let cancelled = false
 
     async function initializeServer() {
@@ -169,17 +210,73 @@ export default function TripProvider({ children }) {
           throw new Error('Invalid server response.')
         }
 
+        const currentHistory = latestHistoryRef.current
+        const currentState = currentHistory.present
+        const currentQueue = latestQueueRef.current
+
+        const storedVersion = storedMetadata?.serverVersion
+        const storedSnapshot = storedMetadata?.serverSnapshot
+        const storedConflict = storedMetadata?.conflict
+
+        const statesMatch = isSameState(currentState, response.state)
+
+        const hasLocalChanges =
+          currentQueue.length > 0 ||
+          (storedSnapshot ? !isSameState(currentState, storedSnapshot) : !statesMatch)
+
+        const serverChanged =
+          storedVersion !== undefined &&
+          (response.version !== storedVersion || !isSameState(response.state, storedSnapshot))
+
+        if (
+          !statesMatch &&
+          (storedConflict || (serverChanged && hasLocalChanges) || !storedMetadata)
+        ) {
+          setServerVersion(storedVersion ?? response.version)
+
+          setServerSnapshot(storedSnapshot ?? response.state)
+
+          confirmedHistoryRef.current = createHistoryState(storedSnapshot ?? response.state)
+
+          setConflict({
+            serverState: response.state,
+            serverVersion: response.version,
+          })
+
+          setSyncStatus('conflict')
+
+          setSyncError('The server contains a different version of this trip.')
+
+          setIsInitialized(true)
+
+          return
+        }
+
         setServerVersion(response.version)
         setServerSnapshot(response.state)
+        setConflict(null)
 
-        const currentHistory = latestHistoryRef.current
+        if (statesMatch) {
+          confirmedHistoryRef.current = currentHistory
 
-        confirmedHistoryRef.current = isSameState(currentHistory.present, response.state)
-          ? currentHistory
-          : createHistoryState(response.state)
+          // The latest local state is already present on the server.
+          setMutationQueue(() => [])
+        } else if (!hasLocalChanges) {
+          confirmedHistoryRef.current = createHistoryState(response.state)
+
+          dispatch({
+            type: 'REPLACE_STATE',
+            payload: {
+              state: response.state,
+            },
+          })
+        } else {
+          confirmedHistoryRef.current = createHistoryState(storedSnapshot ?? response.state)
+        }
 
         setSyncError('')
         setSyncStatus('idle')
+        setIsInitialized(true)
       } catch (error) {
         if (cancelled) {
           return
@@ -190,22 +287,28 @@ export default function TripProvider({ children }) {
         }
 
         setSyncStatus('error')
+
         setSyncError(error.message || 'Failed to connect to the server.')
       }
     }
 
-    if (isOnline && serverVersion === null && !conflict) {
-      initializeServer()
-    }
+    initializeServer()
 
     return () => {
       cancelled = true
     }
-  }, [isOnline, retryCount, serverVersion, conflict])
+  }, [isOnline, retryCount, isInitialized, storedMetadata, dispatch, setMutationQueue])
 
-  // Synchronize local changes with the server
+  // Synchronize local changes with the server.
   useEffect(() => {
-    if (!isOnline || isSavingRef.current || isPollingRef.current || conflict || isResolving) {
+    if (
+      !isInitialized ||
+      !isOnline ||
+      isSavingRef.current ||
+      isPollingRef.current ||
+      conflict ||
+      isResolving
+    ) {
       return
     }
 
@@ -285,6 +388,7 @@ export default function TripProvider({ children }) {
 
           setSyncStatus('idle')
           setSyncError('')
+
           return
         }
 
@@ -337,6 +441,7 @@ export default function TripProvider({ children }) {
   }, [
     history,
     mutationQueue,
+    isInitialized,
     isOnline,
     serverVersion,
     serverSnapshot,
@@ -349,9 +454,10 @@ export default function TripProvider({ children }) {
     setMutationQueue,
   ])
 
-  // Check for external server changes
+  // Check for external server changes.
   const checkForServerChanges = useCallback(async () => {
     if (
+      !isInitialized ||
       !isOnline ||
       !navigator.onLine ||
       isSavingRef.current ||
@@ -426,6 +532,7 @@ export default function TripProvider({ children }) {
       setIsPolling(false)
     }
   }, [
+    isInitialized,
     isOnline,
     isResolving,
     conflict,
@@ -436,9 +543,10 @@ export default function TripProvider({ children }) {
     dispatch,
   ])
 
-  // Run background polling every 10 seconds
+  // Run background polling every 10 seconds.
   useBackgroundSync({
     enabled:
+      isInitialized &&
       isOnline &&
       serverVersion !== null &&
       !conflict &&
@@ -449,9 +557,9 @@ export default function TripProvider({ children }) {
     onSync: checkForServerChanges,
   })
 
-  // Resolve conflict by keeping local changes
+  // Resolve conflict by keeping local changes.
   const keepLocalChanges = useCallback(async () => {
-    if (!conflict || !isOnline || isSavingRef.current || isPollingRef.current) {
+    if (!isInitialized || !conflict || !isOnline || isSavingRef.current || isPollingRef.current) {
       return
     }
 
@@ -502,11 +610,11 @@ export default function TripProvider({ children }) {
       isSavingRef.current = false
       setIsResolving(false)
     }
-  }, [conflict, isOnline, mutationQueue, setMutationQueue])
+  }, [isInitialized, conflict, isOnline, mutationQueue, setMutationQueue])
 
-  // Resolve conflict by accepting server data
+  // Resolve conflict by accepting server data.
   const useServerVersion = useCallback(() => {
-    if (!conflict || isSavingRef.current || isPollingRef.current) {
+    if (!isInitialized || !conflict || !isOnline || isSavingRef.current || isPollingRef.current) {
       return
     }
 
@@ -529,31 +637,36 @@ export default function TripProvider({ children }) {
     setConflict(null)
     setSyncError('')
     setSyncStatus('synced')
-  }, [conflict, dispatch, setMutationQueue])
+  }, [isInitialized, conflict, isOnline, dispatch, setMutationQueue])
 
   const retrySync = useCallback(() => {
     setSyncError('')
 
-    setSyncStatus(serverVersion === null ? 'loading' : 'idle')
+    setSyncStatus(isInitialized ? 'idle' : 'loading')
 
     setRetryCount((previous) => previous + 1)
-  }, [serverVersion])
+  }, [isInitialized])
 
-  const pendingCount = mutationQueue.length > 0 ? mutationQueue.length : hasPendingChanges ? 1 : 0
+  const pendingCount =
+    mutationQueue.length > 0 ? mutationQueue.length : hasPendingChanges || conflict ? 1 : 0
 
   const currentSyncStatus = !isOnline
     ? 'offline'
     : isResolving
       ? 'saving'
-      : conflict
-        ? 'conflict'
-        : syncStatus === 'error' || syncStatus === 'loading'
-          ? syncStatus
-          : syncStatus === 'saving' || hasPendingChanges
-            ? 'saving'
-            : serverVersion !== null
-              ? 'synced'
-              : 'idle'
+      : !isInitialized
+        ? syncStatus === 'error'
+          ? 'error'
+          : 'loading'
+        : conflict
+          ? 'conflict'
+          : syncStatus === 'error' || syncStatus === 'loading'
+            ? syncStatus
+            : syncStatus === 'saving' || hasPendingChanges
+              ? 'saving'
+              : serverVersion !== null
+                ? 'synced'
+                : 'idle'
 
   const value = useMemo(
     () => ({
