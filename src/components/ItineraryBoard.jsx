@@ -46,16 +46,37 @@ function ItineraryBoard({ query = '', tags = EMPTY_TAGS }) {
   }, [filteredDays, hasActiveFilters, totalActivities])
 
   return (
-    <section aria-label="Trip itinerary">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className="text-sm text-slate-600 dark:text-slate-300">
+    <section aria-label="Trip itinerary" className="w-full min-w-0">
+      {/* Activity count and history controls */}
+      <div className="mb-4 flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <p
+          role="status"
+          aria-live="polite"
+          aria-atomic="true"
+          className="break-words text-sm text-slate-600 dark:text-slate-300"
+        >
           Showing {visibleCount} of {totalActivities} activities
         </p>
 
         <UndoRedoControls />
       </div>
 
-      <div className="flex items-start gap-5 overflow-x-auto pb-6">
+      {/* Horizontal scrolling guidance */}
+      <p
+        id="itinerary-scroll-hint"
+        className="mb-3 hidden text-xs text-slate-600 sm:block dark:text-slate-400"
+      >
+        Scroll horizontally to explore all itinerary days.
+      </p>
+
+      {/* Responsive itinerary board */}
+      <div
+        role="region"
+        aria-label="Itinerary day columns"
+        aria-describedby="itinerary-scroll-hint"
+        tabIndex={0}
+        className="flex w-full min-w-0 max-w-full flex-col items-stretch gap-4 rounded-xl pb-4 focus-visible:outline-2 focus-visible:outline-teal-600 sm:flex-row sm:items-start sm:gap-5 sm:overflow-x-auto sm:px-1 sm:pb-6 dark:focus-visible:outline-teal-400"
+      >
         {filteredDays.map(({ day, visibleActivities }) => (
           <DayColumn key={day.id} day={day} visibleActivities={visibleActivities} />
         ))}

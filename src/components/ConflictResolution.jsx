@@ -26,44 +26,52 @@ function VersionCard({ title, state, version, className }) {
   const summary = getTripSummary(state)
 
   return (
-    <div className={`rounded-xl border p-4 ${className}`}>
-      <h3 className="mb-3 font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+    <div className={`min-w-0 rounded-xl border p-3 sm:p-4 ${className}`}>
+      <h3 className="mb-3 break-words text-base font-bold text-slate-900 dark:text-slate-100">
+        {title}
+      </h3>
 
-      <p className="mb-3 text-xs text-slate-500 dark:text-slate-400">
+      <p className="mb-3 break-words text-xs text-slate-500 dark:text-slate-400">
         Version {version ?? 'Unknown'}
       </p>
 
-      <div className="space-y-2 text-sm text-slate-700 dark:text-slate-300">
-        <p className="font-medium text-slate-900 dark:text-slate-100">{summary.title}</p>
+      <p className="mb-3 break-words font-medium text-slate-900 dark:text-slate-100">
+        {summary.title}
+      </p>
 
-        <div className="flex justify-between gap-2">
-          <span>Budget</span>
+      <dl className="min-w-0 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <dt>Budget</dt>
 
-          <strong className="text-slate-900 dark:text-slate-100">
+          <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {formatMoney(summary.budget, currency)}
-          </strong>
+          </dd>
         </div>
 
-        <div className="flex justify-between gap-2">
-          <span>Estimated Cost</span>
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <dt>Estimated Cost</dt>
 
-          <strong className="text-slate-900 dark:text-slate-100">
+          <dd className="min-w-0 break-words text-right font-semibold tabular-nums text-slate-900 dark:text-slate-100">
             {formatMoney(summary.estimatedCost, currency)}
-          </strong>
+          </dd>
         </div>
 
-        <div className="flex justify-between gap-2">
-          <span>Days</span>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <dt>Days</dt>
 
-          <strong className="text-slate-900 dark:text-slate-100">{summary.dayCount}</strong>
+          <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            {summary.dayCount}
+          </dd>
         </div>
 
-        <div className="flex justify-between gap-2">
-          <span>Activities</span>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <dt>Activities</dt>
 
-          <strong className="text-slate-900 dark:text-slate-100">{summary.activityCount}</strong>
+          <dd className="font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+            {summary.activityCount}
+          </dd>
         </div>
-      </div>
+      </dl>
     </div>
   )
 }
@@ -84,17 +92,38 @@ export default function ConflictResolution({
   return (
     <section
       aria-labelledby="conflict-title"
-      className="mb-6 rounded-2xl border border-orange-300 bg-orange-50 p-5 dark:border-orange-800 dark:bg-orange-950/40"
+      aria-describedby="conflict-description conflict-warning"
+      className="mb-5 w-full min-w-0 rounded-2xl border border-orange-300 bg-orange-50 p-4 sm:mb-6 sm:p-5 dark:border-orange-800 dark:bg-orange-950/40"
     >
-      <h2 id="conflict-title" className="text-xl font-bold text-orange-900 dark:text-orange-300">
-        ⚠ Version Conflict Detected
-      </h2>
+      {/* Conflict heading */}
+      <div className="flex min-w-0 items-start gap-3">
+        <div
+          aria-hidden="true"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-100 text-xl text-orange-800 dark:bg-orange-900 dark:text-orange-300"
+        >
+          ⚠
+        </div>
 
-      <p role="alert" className="mt-2 text-sm text-orange-800 dark:text-orange-200">
-        The server contains a newer version of your trip. Choose which version you want to keep.
-      </p>
+        <div className="min-w-0">
+          <h2
+            id="conflict-title"
+            className="break-words text-lg font-bold text-orange-900 sm:text-xl dark:text-orange-300"
+          >
+            Version Conflict Detected
+          </h2>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
+          <p
+            id="conflict-description"
+            role="alert"
+            className="mt-2 break-words text-sm leading-relaxed text-orange-800 dark:text-orange-200"
+          >
+            The server contains a newer version of your trip. Choose which version you want to keep.
+          </p>
+        </div>
+      </div>
+
+      {/* Responsive version comparison */}
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 md:gap-4">
         <VersionCard
           title="Your Local Version"
           state={localState}
@@ -110,17 +139,25 @@ export default function ConflictResolution({
         />
       </div>
 
-      <p className="mt-4 text-sm text-orange-800 dark:text-orange-200">
-        Keeping your local version will replace the server version. Using the server version will
-        discard your unsynchronized local changes.
-      </p>
+      {/* Explain the consequences of each choice */}
+      <div className="mt-4 rounded-xl border border-orange-200 bg-orange-100/50 p-3 sm:p-4 dark:border-orange-800 dark:bg-orange-950/50">
+        <p
+          id="conflict-warning"
+          className="break-words text-sm leading-relaxed text-orange-800 dark:text-orange-200"
+        >
+          Keeping your local version will replace the server version. Using the server version will
+          discard your unsynchronized local changes.
+        </p>
+      </div>
 
-      <div className="mt-5 flex flex-wrap justify-end gap-3">
+      {/* Conflict resolution actions */}
+      <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end sm:gap-3">
         <button
           type="button"
           onClick={onUseServer}
           disabled={isResolving}
-          className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+          aria-describedby="conflict-warning"
+          className="min-h-11 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
         >
           Use Server Version
         </button>
@@ -129,7 +166,8 @@ export default function ConflictResolution({
           type="button"
           onClick={onKeepLocal}
           disabled={isResolving}
-          className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white hover:bg-teal-800 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+          aria-describedby="conflict-warning"
+          className="min-h-11 w-full min-w-0 rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
         >
           {isResolving ? 'Resolving...' : 'Keep Local Changes'}
         </button>

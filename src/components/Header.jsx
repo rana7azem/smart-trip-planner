@@ -8,33 +8,44 @@ export default function Header() {
   const { syncStatus, syncError, pendingCount, retrySync } = useTrip()
 
   return (
-    <header className="border-b border-slate-200 bg-white px-6 py-4 transition-colors dark:border-slate-800 dark:bg-slate-900">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-2xl text-white">
+    <header className="border-b border-slate-200 bg-white px-4 py-4 transition-colors sm:px-6 lg:px-8 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        {/* Brand */}
+        <div className="flex min-w-0 shrink-0 items-center gap-3">
+          <div
+            aria-hidden="true"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-700 text-xl text-white sm:h-12 sm:w-12 sm:text-2xl"
+          >
             ✈
           </div>
 
-          <div>
-            <p className="text-2xl font-bold text-slate-900 dark:text-white">Tripwise</p>
+          <div className="min-w-0">
+            <p className="text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">Tripwise</p>
 
-            <p className="text-sm text-slate-600 dark:text-slate-400">Your journey, your plan.</p>
+            <p className="text-xs text-slate-600 sm:text-sm dark:text-slate-400">
+              Your journey, your plan.
+            </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <ThemeToggle />
+        {/* Settings and synchronization controls */}
+        <div className="flex w-full min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center lg:w-auto lg:justify-end">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <ThemeToggle />
 
-          <CurrencySelector />
+            <CurrencySelector />
+          </div>
 
-          <ConnectionStatus />
+          <div className="flex min-w-0 flex-wrap items-center gap-2 sm:gap-3">
+            <ConnectionStatus />
 
-          <SyncStatus
-            status={syncStatus}
-            error={syncError}
-            pendingCount={pendingCount}
-            onRetry={retrySync}
-          />
+            <SyncStatus
+              status={syncStatus}
+              error={syncError}
+              pendingCount={pendingCount}
+              onRetry={retrySync}
+            />
+          </div>
         </div>
       </div>
     </header>
