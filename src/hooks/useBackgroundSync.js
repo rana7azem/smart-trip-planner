@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 
-const DEFAULT_SYNC_INTERVAL = 10000
+const DEFAULT_SYNC_INTERVAL = 30000
 
 export default function useBackgroundSync({
   enabled = true,

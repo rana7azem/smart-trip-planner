@@ -553,7 +553,7 @@ export default function TripProvider({ children }) {
       !isResolving &&
       !hasPendingChanges &&
       ['idle', 'synced'].includes(syncStatus),
-    interval: 10000,
+    interval: 30000,
     onSync: checkForServerChanges,
   })
 

@@ -1,3 +1,4 @@
+
 import { useCallback, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 
@@ -6,7 +7,10 @@ const VIRTUALIZATION_THRESHOLD = 20
 function VirtualActivityRows({ activities, renderActivity, dayTitle }) {
   const scrollRef = useRef(null)
 
-  const getItemKey = useCallback((index) => activities[index].id, [activities])
+  const getItemKey = useCallback(
+    (index) => activities[index].id,
+    [activities]
+  )
 
   // TanStack Virtual manages the visible range and dynamic row sizes.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -62,16 +66,23 @@ function VirtualActivityRows({ activities, renderActivity, dayTitle }) {
   )
 }
 
-export default function VirtualizedActivityList({ activities, renderActivity, dayTitle }) {
+export default function VirtualizedActivityList({
+  activities,
+  renderActivity,
+  dayTitle,
+}) {
   const [showAll, setShowAll] = useState(false)
 
-  const shouldVirtualize = activities.length > VIRTUALIZATION_THRESHOLD
+  const shouldVirtualize =
+    activities.length > VIRTUALIZATION_THRESHOLD
 
   if (!shouldVirtualize) {
     return (
       <div className="space-y-3">
         {activities.map((activity) => (
-          <div key={activity.id}>{renderActivity(activity)}</div>
+          <div key={activity.id}>
+            {renderActivity(activity)}
+          </div>
         ))}
       </div>
     )
@@ -80,12 +91,17 @@ export default function VirtualizedActivityList({ activities, renderActivity, da
   return (
     <div className="space-y-3">
       <div className="space-y-2 rounded-lg border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
-        <p role="status" className="text-xs font-medium text-slate-600 dark:text-slate-300">
+        <p
+          role="status"
+          className="text-xs font-medium text-slate-600 dark:text-slate-300"
+        >
           {activities.length} activities available
         </p>
 
         <p className="text-xs text-slate-500 dark:text-slate-400">
-          {showAll ? 'Full list mode is enabled.' : 'Optimized scrolling is enabled.'}
+          {showAll
+            ? 'Full list mode is enabled.'
+            : 'Optimized scrolling is enabled.'}
         </p>
 
         <button
@@ -94,18 +110,25 @@ export default function VirtualizedActivityList({ activities, renderActivity, da
           aria-pressed={showAll}
           className="w-full rounded-lg border border-teal-600 px-3 py-2 text-xs font-medium text-teal-700 transition-colors hover:bg-teal-50 focus-visible:outline-2 focus-visible:outline-teal-600 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-900/40"
         >
-          {showAll ? 'Enable optimized scrolling' : 'Show all activities'}
+          {showAll
+            ? 'Enable optimized scrolling'
+            : 'Show all activities'}
         </button>
 
         {!showAll && (
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Use full list mode for unrestricted keyboard navigation and long-distance drag and drop.
+            Use full list mode for unrestricted keyboard navigation
+            and long-distance drag and drop.
           </p>
         )}
       </div>
 
       {showAll ? (
-        <div role="list" aria-label={`Activities in ${dayTitle}`} className="space-y-3">
+        <div
+          role="list"
+          aria-label={`Activities in ${dayTitle}`}
+          className="space-y-3"
+        >
           {activities.map((activity) => (
             <div key={activity.id} role="listitem">
               {renderActivity(activity)}

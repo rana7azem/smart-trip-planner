@@ -8,6 +8,8 @@ export default function ConfirmDialog({
   confirmLabel = 'Confirm',
 }) {
   const dialogRef = useRef(null)
+  const cancelButtonRef = useRef(null)
+
   const titleId = useId()
   const descriptionId = useId()
 
@@ -17,6 +19,9 @@ export default function ConfirmDialog({
     if (!dialog.open) {
       dialog.showModal()
     }
+
+    // Focus the safest action after opening the dialog
+    cancelButtonRef.current?.focus()
 
     return () => {
       if (dialog.open) {
@@ -66,6 +71,7 @@ export default function ConfirmDialog({
       {/* Confirmation actions */}
       <div className="flex flex-col gap-2 border-t border-slate-200 pt-4 sm:flex-row sm:justify-end sm:gap-3 dark:border-slate-700">
         <button
+          ref={cancelButtonRef}
           autoFocus
           type="button"
           onClick={onCancel}

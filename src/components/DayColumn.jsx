@@ -1,15 +1,17 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+
+import { memo, lazy, Suspense, useCallback, useMemo, useState } from 'react'
 import { useTrip } from '../context/TripContext'
 import { useSettings } from '../context/SettingsContext'
 import ActivityCard from './ActivityCard'
 import InlineEditor from './InlineEditor'
 import ConfirmDialog from './ConfirmDialog'
-import ActivityDetailModal from './ActivityDetailModal'
 import VirtualizedActivityList from './VirtualizedActivityList'
 
 import { calculateDayTotals, formatMoney, formatDuration } from '../utils/helpers'
-
 import { allowActivityDrop, getDraggedActivity, calculateDropIndex } from '../utils/dragAndDrop'
+
+// Lazy load ActivityDetailModal
+const ActivityDetailModal = lazy(() => import('./ActivityDetailModal'))
 
 const ActivityItem = memo(function ActivityItem({
   activity,
@@ -433,13 +435,26 @@ function DayColumn({ day, visibleActivities = day.activities }) {
         />
       )}
 
+      {/* Lazy-loaded activity details modal */}
       {activityModal && (
-        <ActivityDetailModal
-          mode={activityModal.mode}
-          activity={activityModal.activity}
-          onSave={handleSaveActivity}
-          onClose={() => setActivityModal(null)}
-        />
+        <Suspense
+          fallback={
+            <div
+              role="status"
+              aria-live="polite"
+              className="p-4 text-sm text-slate-600 dark:text-slate-300"
+            >
+              Loading activity details...
+            </div>
+          }
+        >
+          <ActivityDetailModal
+            mode={activityModal.mode}
+            activity={activityModal.activity}
+            onSave={handleSaveActivity}
+            onClose={() => setActivityModal(null)}
+          />
+        </Suspense>
       )}
 
       {activityToDelete && (
